@@ -1,0 +1,35 @@
+name: Publish approved collector archive
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: collector-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Install Markdown renderer
+        run: sudo apt-get update && sudo apt-get install -y pandoc
+      - name: Configure final Pages address
+        env:
+          PAGES_BASE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib
+          path = pathlib.Path('site.json')
+          config = json.loads(path.read_text())
+          config['base_url'] = os.environ['PAGES_BASE'].rstrip('/') + '/'
+          path.write_text(json.dumps(config))
+          PYTHON
+      - run: python3 build.py --release
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
